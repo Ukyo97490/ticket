@@ -28,10 +28,13 @@ class CheckoutController extends Controller
 
         Stripe::setApiKey(config('services.stripe.secret'));
 
+        $user = $request->user();
+
         $order = Order::create([
+            'user_id' => $user->id,
             'event_id' => $event->id,
-            'customer_name' => '',
-            'customer_email' => '',
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
             'quantity' => $quantity,
             'total_cents' => $event->price_cents * $quantity,
             'status' => 'pending',

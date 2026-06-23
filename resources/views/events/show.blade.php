@@ -61,6 +61,14 @@
                 <div class="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-600 text-center mb-4">
                     Cet événement est complet.
                 </div>
+            @elseif(!auth()->check())
+                <a href="{{ route('login') }}?redirect={{ urlencode(url()->current()) }}"
+                   class="block w-full text-center rounded-lg bg-zinc-900 text-white px-4 py-2.5 text-sm font-medium hover:bg-zinc-700 transition-colors">
+                    Se connecter pour acheter
+                </a>
+                <p class="mt-3 text-xs text-zinc-400 text-center">
+                    <a href="{{ route('register') }}" class="underline underline-offset-2">Créer un compte</a> · Paiement sécurisé via Stripe
+                </p>
             @else
                 <form action="{{ route('checkout.create', $event) }}" method="POST">
                     @csrf

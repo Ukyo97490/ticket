@@ -9,9 +9,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Order extends Model
 {
     protected $fillable = [
-        'event_id', 'customer_name', 'customer_email', 'quantity',
+        'user_id', 'event_id', 'customer_name', 'customer_email', 'quantity',
         'total_cents', 'stripe_session_id', 'stripe_payment_intent_id', 'status',
     ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function event(): BelongsTo
     {
