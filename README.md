@@ -1,58 +1,193 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Ticketly — Billetterie virtuelle
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Site de vente de billets virtuels pour événements, construit avec **Laravel 13**, **Tailwind CSS v4** et **Stripe**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack technique
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Couche | Technologie |
+|--------|-------------|
+| Backend | PHP 8.3 · Laravel 13.8 |
+| Frontend | Tailwind CSS v4 · Vite |
+| Base de données | MySQL (via WAMP) |
+| Paiement | Stripe Checkout |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Architecture
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+app/
+├── Http/Controllers/
+│   ├── EventController.php      # Liste et détail des événements
+│   ├── CheckoutController.php   # Création session Stripe, success, cancel
+│   ├── TicketController.php     # Affichage d'un billet par code
+│   └── WebhookController.php    # Endpoint webhook Stripe
+├── Models/
+│   ├── Event.php                # Événement (titre, date, prix, places)
+│   ├── Order.php                # Commande (statut, Stripe session, fulfillment)
+│   └── Ticket.php               # Billet avec code unique
+database/
+├── migrations/
+│   ├── ...create_events_table   # events : slug, date, price_cents, seats
+│   ├── ...create_orders_table   # orders : stripe_session_id, status
+│   └── ...create_tickets_table  # tickets : code unique
+├── seeders/
+│   └── EventSeeder.php          # 4 événements de démo
+resources/views/
+├── layouts/app.blade.php        # Layout principal avec header/footer
+├── events/
+│   ├── index.blade.php          # Grille des événements
+│   └── show.blade.php           # Page détail + bloc achat
+├── checkout/
+│   ├── success.blade.php        # Confirmation + liste des billets
+│   └── cancel.blade.php         # Page d'annulation
+└── tickets/
+    └── show.blade.php           # Billet individuel avec code
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Flux de paiement
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```
+1. Utilisateur → choisit un événement + quantité
+2. POST /checkout/{event} → création d'une Stripe Checkout Session
+3. Redirection vers Stripe (page hébergée par Stripe)
+4. Stripe → redirection vers /checkout/success?session_id=XXX
+5. La page success vérifie le paiement, génère les billets, affiche les codes
+6. Webhook /webhook/stripe (fallback fiable si l'utilisateur ferme la fenêtre)
+```
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Installation
 
-## Security Vulnerabilities
+### 1. Prérequis
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- PHP 8.3+ (WAMP)
+- Composer
+- Node.js / npm
+- MySQL
+- Compte Stripe (clés de test)
 
-## License
+### 2. Cloner et installer
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+composer install
+npm install
+npm run build
+```
+
+### 3. Base de données
+
+Créer la base MySQL `ticket`, puis :
+
+```bash
+php artisan migrate
+php artisan db:seed
+```
+
+### 4. Configuration Stripe
+
+Récupérez vos clés dans le Dashboard Stripe (dashboard.stripe.com/test/apikeys) et renseignez le fichier `.env` :
+
+```env
+STRIPE_KEY=pk_test_...
+STRIPE_SECRET=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+Pour les webhooks en local, utilisez la Stripe CLI :
+
+```bash
+stripe listen --forward-to http://localhost/ticket/public/webhook/stripe
+```
+
+### 5. Lancer le serveur
+
+```bash
+# Via artisan
+php artisan serve
+
+# Ou directement via WAMP
+# http://localhost/ticket/public
+```
+
+---
+
+## Routes
+
+| Méthode | URL | Description |
+|---------|-----|-------------|
+| `GET` | `/` | Liste des événements |
+| `GET` | `/events/{slug}` | Détail d'un événement |
+| `POST` | `/checkout/{event}` | Crée une session Stripe Checkout |
+| `GET` | `/checkout/success` | Page de confirmation post-paiement |
+| `GET` | `/checkout/cancel/{slug}` | Page d'annulation |
+| `GET` | `/tickets/{code}` | Affichage d'un billet |
+| `POST` | `/webhook/stripe` | Webhook Stripe (CSRF exempt) |
+
+---
+
+## Modèles de données
+
+### `events`
+| Colonne | Type | Description |
+|---------|------|-------------|
+| `title` | string | Nom de l'événement |
+| `slug` | string (unique) | URL-friendly identifier |
+| `description` | text | Description longue |
+| `venue` | string | Lieu |
+| `date` | datetime | Date et heure |
+| `price_cents` | int | Prix en centimes (ex: 2500 = 25,00 €) |
+| `total_seats` | int | Capacité totale |
+| `available_seats` | int | Places restantes |
+| `is_active` | boolean | Événement visible ou non |
+
+### `orders`
+| Colonne | Type | Description |
+|---------|------|-------------|
+| `event_id` | FK | Événement concerné |
+| `customer_name` | string | Nom (récupéré de Stripe) |
+| `customer_email` | string | Email (récupéré de Stripe) |
+| `quantity` | int | Nombre de billets |
+| `total_cents` | int | Montant total en centimes |
+| `stripe_session_id` | string | ID de la Checkout Session Stripe |
+| `stripe_payment_intent_id` | string | ID du PaymentIntent Stripe |
+| `status` | enum | `pending` / `paid` / `cancelled` |
+
+### `tickets`
+| Colonne | Type | Description |
+|---------|------|-------------|
+| `order_id` | FK | Commande parente |
+| `event_id` | FK | Événement |
+| `code` | string (unique) | Code billet alphanumérique (12 chars) |
+
+---
+
+## Carte de crédit de test Stripe
+
+| Champ | Valeur |
+|-------|--------|
+| Numéro | `4242 4242 4242 4242` |
+| Date | N'importe quelle date future |
+| CVC | N'importe quel 3 chiffres |
+
+---
+
+## Checklist de ce qui a été fait
+
+- [x] Modèles `Event`, `Order`, `Ticket` avec relations Eloquent
+- [x] Migrations MySQL (events, orders, tickets)
+- [x] Seeder avec 4 événements de démo (images Unsplash)
+- [x] Intégration Stripe Checkout (redirect vers page hébergée Stripe)
+- [x] Génération automatique de billets avec code unique post-paiement
+- [x] Webhook Stripe pour fiabiliser la confirmation de paiement
+- [x] Design minimal Tailwind v4 (palette zinc, responsive)
+- [x] Pages : liste événements, détail, success, cancel, billet individuel
+- [x] Décrémentation des places disponibles à la confirmation du paiement
+- [x] Gestion des événements complets (sold out)
+- [x] CSRF exempt sur le webhook Stripe
+- [x] `Schema::defaultStringLength(191)` pour compatibilité MySQL < 8
